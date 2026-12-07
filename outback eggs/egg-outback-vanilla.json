@@ -1,0 +1,30 @@
+{
+    "_comment": "Outback release egg for Pterodactyl Panel 1.x.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "Outback Vanilla",
+    "author": "outback@example.invalid",
+    "description": "Native Linux x86-64 Outback Vanilla for Minecraft Java Edition. Automatically installs the matching release from GitHub or the Outback Panel download directory.",
+    "features": null,
+    "docker_images": {
+        "Debian 12 (Bookworm) x86-64": "ghcr.io/ptero-eggs/yolks:debian_bookworm"
+    },
+    "file_denylist": [],
+    "startup": "sh .outback-pterodactyl-start.sh {{SERVER_PORT}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Server is now running.\"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\n\narchive_name='outback-vanilla-linux-release.tar.gz'\nrelease_url=\"https://github.com/sootypage/Pterodactyl-Panel-eggs/releases/download/linux-v1/$archive_name\"\nlegacy_url=\"https://github.com/sootypage/egg-outback-vanilla/releases/download/linux-v1/$archive_name\"\nmirror_url=\"https://panel.outbackservers.xyz/outback-releases/$archive_name\"\nrelease_sha256='d96fe01025fbc59ff6cbe44a9df135aa02e116d5204a55f1879377863ba30c8f'\nprogram='outback-vanilla'\nworkdir=$(mktemp -d ./.outback-install.XXXXXXXX)\ntrap 'rm -rf -- \"$workdir\"' EXIT\n\ndownload_release() {\n    local url=$1\n    local archive=\"$workdir/$archive_name\"\n    printf 'Downloading %s from %s\\n' \"$archive_name\" \"$url\"\n    if ! curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 \\\n        --max-time 300 --proto '=https' --proto-redir '=https' \\\n        --output \"$archive\" \"$url\"; then\n        return 1\n    fi\n    if ! printf '%s  %s\\n' \"$release_sha256\" \"$archive\" | sha256sum --check --status; then\n        printf >&2 'Checksum mismatch for %s from %s\\n' \"$archive_name\" \"$url\"\n        return 1\n    fi\n    printf 'Verified SHA-256 for %s.\\n' \"$archive_name\"\n}\n\nif ! download_release \"$release_url\" && ! download_release \"$legacy_url\"; then\n    printf '%s\\n' 'Trying the Panel mirror.'\n    if ! download_release \"$mirror_url\"; then\n        printf >&2 '%s\\n' 'No download matched the release checksum. Check the download errors above and reinstall.'\n        exit 1\n    fi\nfi\n\nmkdir \"$workdir/release\"\ntar --no-same-owner --no-same-permissions -xzf \"$workdir/$archive_name\" -C \"$workdir/release\"\ntest -s \"$workdir/release/$program\"\nchmod u+x \"$workdir/release/$program\"\nmv -- \"$workdir/release/$program\" \"$workdir/$program\"\n\n# Preserve an existing configuration, including the legacy filename.\nif [ -f pumpkin.toml ]; then\n    rm -- \"$workdir/release/outback.toml\"\nfi\ncp -an -- \"$workdir/release/\"* .\n\ncat > \"$workdir/launcher\" <<'OUTBACK_PTERODACTYL_LAUNCHER'\n#!/bin/sh\nset -eu\n\ncd -- \"$(dirname -- \"$0\")\"\nprogram='outback-vanilla'\nport=\"$1\"\n\nif [ ! -f \"./$program\" ]; then\n    printf >&2 'Outback executable is missing. Run the egg installer and check its output before starting.\\n'\n    exit 1\nfi\n\ncase \"$port\" in\n    ''|*[!0-9]*|??????*)\n        printf >&2 'The allocated Minecraft port must be a number between 1 and 65535.\\n'\n        exit 1\n        ;;\nesac\nif [ \"$port\" -lt 1 ] || [ \"$port\" -gt 65535 ]; then\n    printf >&2 'The allocated Minecraft port must be between 1 and 65535.\\n'\n    exit 1\nfi\n\nconfig=outback.toml\nsource=/dev/null\nif [ -f \"$config\" ]; then\n    source=\"$config\"\nelif [ -f pumpkin.toml ]; then\n    source=pumpkin.toml\nfi\n\n# Update the Java listener while preserving the other TOML sections.\ntemporary=$(mktemp ./.outback.toml.XXXXXXXX)\ntrap 'rm -f -- \"$temporary\"' EXIT\nawk -v port=\"$port\" '\n    BEGIN { binding = \"address = \\\"0.0.0.0:\" port \"\\\"\" }\n    { sub(/\\r$/, \"\") }\n    /^[[:space:]]*\\[[^]]+\\][[:space:]]*(#.*)?$/ {\n        if (java && !address) print binding\n        java = ($0 ~ /^[[:space:]]*\\[[[:space:]]*networking[[:space:]]*\\.[[:space:]]*java[[:space:]]*\\][[:space:]]*(#.*)?$/)\n        if (java) {\n            section = 1\n            address = 0\n        }\n    }\n    java && /^[[:space:]]*address[[:space:]]*=/ {\n        comment = \"\"\n        if (match($0, /[[:space:]]+#.*/)) comment = substr($0, RSTART)\n        print binding comment\n        address = 1\n        next\n    }\n    { print }\n    END {\n        if (java && !address) print binding\n        if (!section) print \"\\n[networking.java]\\nenabled = true\\n\" binding\n    }\n' \"$source\" > \"$temporary\"\n\nif [ ! -f \"$config\" ] || ! cmp -s \"$config\" \"$temporary\"; then\n    mv -f -- \"$temporary\" \"$config\"\nfi\nrm -f -- \"$temporary\"\ntrap - EXIT\n\nchmod u+x \"./$program\"\nexec \"./$program\"\nOUTBACK_PTERODACTYL_LAUNCHER\nmv -fT -- \"$workdir/$program\" \"./$program\"\nmv -fT -- \"$workdir/launcher\" ./.outback-pterodactyl-start.sh\nprintf 'Outback installation complete. Start the server from the console.\\n'\n",
+            "container": "ghcr.io/pterodactyl/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}
