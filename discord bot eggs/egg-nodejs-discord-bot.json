@@ -1,0 +1,41 @@
+{
+    "_comment": "Pterodactyl Panel 1.x egg for running Discord bots.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "Node.js Discord Bot",
+    "author": "outback@example.invalid",
+    "description": "Run a Discord bot from uploaded source. Installs npm dependencies, then runs npm start or an optional JavaScript entry file.",
+    "features": null,
+    "docker_images": {
+        "Node.js 24 LTS": "ghcr.io/ptero-eggs/yolks:nodejs_24"
+    },
+    "file_denylist": [],
+    "startup": "sh ./.ptero-bot-start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": [\"Launching Node.js bot process.\"]}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -eu\ncd /mnt/server\ncat > .ptero-bot-start.sh <<'PTERO_BOT_LAUNCHER'\n#!/bin/sh\nset -eu\ncd /home/container\n\nif [ -f package.json ]; then\n    if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then\n        npm ci --include=dev --no-audit --no-fund\n    else\n        npm install --include=dev --no-audit --no-fund\n    fi\nfi\n\nif [ -n \"${NODE_ENTRYPOINT:-}\" ]; then\n    if [ ! -f \"./$NODE_ENTRYPOINT\" ]; then\n        printf >&2 'Node entry file not found: %s\\n' \"$NODE_ENTRYPOINT\"\n        exit 1\n    fi\n    printf '%s\\n' 'Launching Node.js bot process.'\n    exec node --env-file-if-exists=.env \"./$NODE_ENTRYPOINT\"\nfi\n\nif [ ! -f package.json ]; then\n    printf >&2 '%s\\n' 'Upload your bot with package.json in the server root or set Node entry file.'\n    exit 1\nfi\n\nif ! node -e 'process.exit(require(\"./package.json\").scripts?.start ? 0 : 1)' && [ ! -f server.js ]; then\n    printf >&2 '%s\\n' 'Add a start script to package.json or set Node entry file on the Startup page.'\n    exit 1\nfi\n\nprintf '%s\\n' 'Launching Node.js bot process.'\nexec npm start\nPTERO_BOT_LAUNCHER\nprintf '%s\\n' 'Upload the bot project to Files, then start the server.'\n",
+            "container": "ghcr.io/pterodactyl/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Node entry file",
+            "description": "Optional path relative to the project root (for example src/bot.js). Leave blank to run npm start.",
+            "env_variable": "NODE_ENTRYPOINT",
+            "rules": "nullable|string|max:180",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        }
+    ]
+}
