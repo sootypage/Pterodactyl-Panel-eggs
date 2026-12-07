@@ -1,0 +1,41 @@
+{
+    "_comment": "Pterodactyl Panel 1.x egg for running Discord bots.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "Rust Discord Bot",
+    "author": "outback@example.invalid",
+    "description": "Build and run an uploaded Cargo project in release mode. Optionally select a binary from a project with multiple targets.",
+    "features": null,
+    "docker_images": {
+        "Rust stable": "ghcr.io/ptero-eggs/yolks:rust_latest"
+    },
+    "file_denylist": [],
+    "startup": "sh ./.ptero-bot-start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": [\"regex:^[[:space:]]*Running `\"]}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -eu\ncd /mnt/server\ncat > .ptero-bot-start.sh <<'PTERO_BOT_LAUNCHER'\n#!/bin/sh\nset -eu\ncd /home/container\n\nif [ ! -f Cargo.toml ]; then\n    printf >&2 '%s\\n' 'Upload your Rust project with Cargo.toml in the server root.'\n    exit 1\nfi\n\nexport CARGO_TERM_COLOR=never\nexport CARGO_TERM_QUIET=false\nset -- cargo run --release\nif [ -f Cargo.lock ]; then\n    set -- \"$@\" --locked\nfi\nif [ -n \"${CARGO_BIN:-}\" ]; then\n    set -- \"$@\" --bin \"$CARGO_BIN\"\nfi\nexec \"$@\"\nPTERO_BOT_LAUNCHER\nprintf '%s\\n' 'Upload the bot project to Files, then start the server.'\n",
+            "container": "ghcr.io/pterodactyl/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Cargo binary",
+            "description": "Optional Cargo binary target name. Leave blank for a single binary or a configured default-run target.",
+            "env_variable": "CARGO_BIN",
+            "rules": "nullable|string|max:100",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "field_type": "text"
+        }
+    ]
+}
