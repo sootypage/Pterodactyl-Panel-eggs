@@ -9,7 +9,7 @@
   "description": "Native Linux x86-64 Outback Proxy for Minecraft Java 26.3. Listeners and backends must use loopback in the same network namespace. This development build uses offline identities.",
   "features": null,
   "docker_images": {
-    "Debian 12 (Bookworm) x86-64": "ghcr.io/ptero-eggs/yolks:debian_bookworm"
+    "Debian 12 Bookworm": "ghcr.io/ptero-eggs/yolks:debian_bookworm"
   },
   "file_denylist": [],
   "startup": "sh ./start.sh --config ./outback-network.json",
