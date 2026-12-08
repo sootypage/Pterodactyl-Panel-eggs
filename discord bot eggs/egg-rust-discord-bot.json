@@ -9,7 +9,8 @@
     "description": "Build and run an uploaded Cargo project in release mode. Optionally select a binary from a project with multiple targets.",
     "features": null,
     "docker_images": {
-        "Rust stable": "ghcr.io/ptero-eggs/yolks:rust_latest"
+        "Rust stable": "ghcr.io/ptero-eggs/yolks:rust_latest",
+        "Rust stable with OpenSSL and Opus (local)": "~outback-rust-bot:openssl"
     },
     "file_denylist": [],
     "startup": "sh ./.ptero-bot-start.sh",
