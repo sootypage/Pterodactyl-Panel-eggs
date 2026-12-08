@@ -1,0 +1,30 @@
+{
+  "_comment": "Outback Proxy release egg for Pterodactyl Panel 1.x.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "name": "Outback Proxy (Local Testing)",
+  "author": "outback@example.invalid",
+  "description": "Native Linux x86-64 Outback Proxy for Minecraft Java 26.3. Listeners and backends must use loopback in the same network namespace. This development build uses offline identities.",
+  "features": null,
+  "docker_images": {
+    "Debian 12 (Bookworm) x86-64": "ghcr.io/ptero-eggs/yolks:debian_bookworm"
+  },
+  "file_denylist": [],
+  "startup": "sh ./start.sh --config ./outback-network.json",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\": \"Outback Proxy listening on\"}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\n\narchive_name='outback-proxy-linux-release.tar.gz'\nrelease_sha256='ed05f3c0372077a4bbf3a560dedf01cf8d858ff5e4e8ecfdaa9ae0c87ca93fde'\nmirror_url=\"https://panel.outbackservers.xyz/outback-releases/$archive_name\"\nrelease_url=\"https://github.com/sootypage/Pterodactyl-Panel-eggs/releases/download/linux-v1/$archive_name\"\nworkdir=$(mktemp -d ./.outback-proxy-install.XXXXXXXX)\ntrap 'rm -rf -- \"$workdir\"' EXIT\narchive=\"$workdir/$archive_name\"\n\nverify_archive() {\n    printf '%s  %s\\n' \"$release_sha256\" \"$archive\" | sha256sum --check --status\n}\n\ndownload_release() {\n    local url=$1\n    printf 'Downloading %s from %s\\n' \"$archive_name\" \"$url\"\n    curl --fail --show-error --silent --location --retry 2 --connect-timeout 10 \\\n        --max-time 120 --proto '=https' --proto-redir '=https' --output \"$archive\" \"$url\" &&\n        verify_archive\n}\n\nif [[ -f \"$archive_name\" ]]; then\n    cp -- \"$archive_name\" \"$archive\"\n    if ! verify_archive; then\n        printf >&2 'Checksum mismatch for the uploaded %s.\\n' \"$archive_name\"\n        exit 1\n    fi\nelif ! download_release \"$mirror_url\" && ! download_release \"$release_url\"; then\n    printf >&2 'No download matched the expected checksum. Add the supplied %s to the Panel mirror and reinstall.\\n' \"$archive_name\"\n    exit 1\nfi\n\nmkdir \"$workdir/release\"\ntar --no-same-owner --no-same-permissions -xzf \"$archive\" -C \"$workdir/release\"\ntest -s \"$workdir/release/outback-proxy\"\nchmod 0755 \"$workdir/release/outback-proxy\"\nmv -fT -- \"$workdir/release/outback-proxy\" ./outback-proxy\nmv -fT -- \"$workdir/release/start.sh\" ./start.sh\n\nif [[ ! -e outback-network.json && ! -L outback-network.json ]]; then\n    if [[ ! -e forwarding.secret && ! -L forwarding.secret ]]; then\n        (\n            umask 077\n            secret=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \\n')\n            printf '%s\\n' \"$secret\" > \"$workdir/forwarding.secret\"\n        )\n        mv -nT -- \"$workdir/forwarding.secret\" ./forwarding.secret\n    fi\n    mv -nT -- \"$workdir/release/outback-network.json\" ./outback-network.json\nfi\ncp -an -- \"$workdir/release/\"* .\n\nprintf 'Outback Proxy installed. Loopback-only listeners are set in outback-network.json.\\n'\n",
+      "container": "ghcr.io/pterodactyl/installers:debian",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": []
+}
